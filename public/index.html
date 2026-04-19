@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>نظام تحضير حلقات المسجد</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div class="nav-bar">
+      <button class="report-btn" onclick="window.location.href = 'report.html'">
+        📊 عرض تقرير الأسبوع
+      </button>
+      <span class="logo">🕌 جامع الدعوة</span>
+    </div>
+
+    <div class="container">
+      <h1>تحضير الطلاب اليومي</h1>
+
+      <div class="selection-section">
+        <label for="teacherSelect">اسم الأستاذ:</label>
+        <select id="teacherSelect" onchange="loadStudents()">
+          <option value="" disabled selected>اختر اسمك...</option>
+        </select>
+      </div>
+      <div id="loading" style="display: none">جاري جلب قائمة الطلاب...</div>
+      <div id="studentsContainer"></div>
+      <button id="submitBtn" style="display: none" onclick="submitAttendance()">
+        حفظ التحضير
+      </button>
+
+      <div id="studentsContainer" class="students-grid"></div>
+
+      <button
+        id="submitBtn"
+        class="main-btn"
+        style="display: none"
+        onclick="submitAttendance()"
+      >
+        حفظ وإرسال التحضير
+      </button>
+    </div>
+
+    <div
+      class="add-student-section"
+      style="margin-top: 40px; border-top: 2px dashed #ccc; padding-top: 20px"
+    >
+      <h3>إضافة طالب جديد للحلقة</h3>
+      <input type="text" id="newStudentName" placeholder="اسم الطالب الثلاثي" />
+      <button
+        class="report-btn"
+        onclick="addNewStudent()"
+        style="background-color: var(--accent-color); color: white"
+      >
+        إضافة للملف والقاعدة
+      </button>
+    </div>
+
+    <script src="script.js"></script>
+  </body>
+</html>

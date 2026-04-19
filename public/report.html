@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <title>تقرير الغياب الأسبوعي</title>
+    <link rel="stylesheet" href="style.css" />
+    <style>
+      .stat-card {
+        background: #3498db;
+        color: white;
+        padding: 20px;
+        border-radius: 8px;
+        margin-bottom: 20px;
+        text-align: center;
+      }
+      .absent-list {
+        list-style: none;
+        padding: 0;
+      }
+      .absent-list li {
+        background: #ffebee;
+        color: #c62828;
+        padding: 10px;
+        margin-bottom: 5px;
+        border-radius: 5px;
+        border-right: 5px solid #c62828;
+      }
+      .rate {
+        font-size: 2em;
+        font-weight: bold;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <h1>ملخص الأسبوع</h1>
+
+      <div id="loading">جاري تجهيز التقرير...</div>
+
+      <div id="reportContent" style="display: none">
+        <div class="stat-card">
+          <p>نسبة الحضور الكلية</p>
+          <div class="rate" id="attendanceRate">0%</div>
+        </div>
+
+        <h3>الطلاب الغائبون تماماً هذا الأسبوع:</h3>
+        <p id="absentCount">عدد الغائبين: 0</p>
+        <ul id="absentNames" class="absent-list"></ul>
+      </div>
+    </div>
+
+    <script>
+      async function fetchReport() {
+        try {
+          const response = await fetch("/api/attendance/weekly-report");
+          const data = await response.json();
+
+          document.getElementById("loading").style.display = "none";
+          document.getElementById("reportContent").style.display = "block";
+
+          // تعبئة البيانات
+          document.getElementById("attendanceRate").innerText =
+            data.attendanceRate;
+          document.getElementById("absentCount").innerText =
+            `عدد الغائبين: ${data.absentStudentsCount} طالب`;
+
+          const namesList = document.getElementById("absentNames");
+          if (data.absentStudentsNames.length === 0) {
+            namesList.innerHTML =
+              "<li>لا يوجد غيابات، حضور كامل ما شاء الله!</li>";
+          } else {
+            namesList.innerHTML = data.absentStudentsNames
+              .map((name) => `<li>${name}</li>`)
+              .join("");
+          }
+        } catch (error) {
+          document.getElementById("loading").innerText = "فشل تحميل التقرير.";
+        }
+      }
+
+      // تشغيل الجلب فور فتح الصفحة
+      fetchReport();
+    </script>
+  </body>
+</html>
