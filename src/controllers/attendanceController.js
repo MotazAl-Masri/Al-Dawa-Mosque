@@ -1,6 +1,7 @@
 const prisma = require("../lib/prisma.js");
 const path = require("path");
 const fs = require("fs");
+const xlsx = require("xlsx");
 /*************************
  * @function getUnmarkedStudents
  * @access public
@@ -145,7 +146,14 @@ const getWeeklyReport = async (req, res) => {
     res.status(500).json({ error: "فشل في توليد تقرير الأسبوع" });
   }
 };
-
+/******************
+ * @access public
+ * @description إضافة طالب جديد وربطه بأستاذ معين، ثم تحديث ملف الإكسل data.xlsx فوراً
+ * @route POST /api/attendance/add-student
+ * @body { name: string, teacherId: number }
+ *@author Motaz
+ @method addStudent
+ */
 const addStudent = async (req, res) => {
   const { name, teacherId } = req.body;
   const excelPath = path.resolve("data.xlsx");
@@ -171,44 +179,55 @@ const addStudent = async (req, res) => {
         name: name.trim(),
         teacherId: parseInt(teacherId),
       },
-      include: { teacher: true }, // لجلب اسم الأستاذ من أجل ورقة الإكسل
+      include: { teacher: true },
     });
 
-    // 3. تحديث ملف الإكسل data.xlsx فوراً
+    // 3. تحديث ملف الإكسل data.xlsx مع البحث المرن عن اسم الورقة
     try {
       const workbook = xlsx.readFile(excelPath);
-      const teacherName = newStudent.teacher.name; // اسم الأستاذ هو اسم الورقة (Sheet)
-      const sheet = workbook.Sheets[teacherName];
+      const teacherName = newStudent.teacher.name.trim(); // اسم الأستاذ من القاعدة
 
-      if (sheet) {
-        // تحويل الورقة لمصفوفة بيانات
+      // البحث عن اسم الورقة في الإكسل بتجاهل المسافات (Trim)
+      const sheetNames = workbook.SheetNames;
+      const actualSheetName = sheetNames.find(
+        (sName) => sName.trim() === teacherName,
+      );
+
+      if (!actualSheetName) {
+        console.error(
+          `❌ لم أجد ورقة تطابق [${teacherName}]. الأوراق المتاحة هي: ${sheetNames.join(", ")}`,
+        );
+        // ملاحظة: الطالب أضيف للقاعدة لكنه لم يضف للإكسل بسبب عدم تطابق الأسماء
+      } else {
+        const sheet = workbook.Sheets[actualSheetName];
+
+        // تحويل الورقة لمصفوفة بيانات لتعديلها
         let data = xlsx.utils.sheet_to_json(sheet, { header: 1 });
 
         // إضافة الطالب الجديد في سطر جديد
-        // نفترض التنسيق: العمود الأول للرقم التسلسلي، والثاني للاسم
         const newRowNumber = data.length;
         data.push([newRowNumber, name.trim()]);
 
         // تحويل البيانات المحدثة لورقة إكسل وحفظها
         const newSheet = xlsx.utils.aoa_to_sheet(data);
-        workbook.Sheets[teacherName] = newSheet;
-        xlsx.writeFile(workbook, excelPath);
+        workbook.Sheets[actualSheetName] = newSheet;
 
+        xlsx.writeFile(workbook, excelPath);
         console.log(
-          `✅ تم إضافة الطالب ${name} إلى ملف الإكسل في ورقة ${teacherName}`,
+          `✅ تمت الإضافة لملف الإكسل بنجاح في ورقة: ${actualSheetName}`,
         );
-      } else {
-        console.error(`⚠️ ورقة باسم ${teacherName} غير موجودة في ملف الإكسل`);
       }
     } catch (excelError) {
-      // إذا فشل الإكسل (مثلاً الملف مفتوح) لا نريد أن يفشل الطلب بالكامل
-      console.error(
-        "❌ خطأ في تحديث ملف الإكسل (تأكد أن الملف مغلق):",
-        excelError,
-      );
+      if (excelError.code === "EBUSY") {
+        console.error(
+          "❌ خطأ: الملف مفتوح في برنامج آخر! أغلق الإكسل وحاول مجدداً.",
+        );
+      } else {
+        console.error("❌ خطأ غير متوقع أثناء الكتابة في الإكسل:", excelError);
+      }
     }
 
-    // 4. إرسال رد النجاح
+    // 4. إرسال رد النجاح للمتصفح
     res.json({
       message: "تمت إضافة الطالب في قاعدة البيانات وتحديث ملف الإكسل بنجاح",
       student: newStudent,
