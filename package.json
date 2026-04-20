@@ -5,7 +5,8 @@
   "main": "src/app.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
-    "start": "nodemon src/app.js"
+    "start": "node src/app.js",
+    "seed": "node prisma/seed.js"
   },
   "keywords": [],
   "author": "",
@@ -13,6 +14,8 @@
   "type": "commonjs",
   "dependencies": {
     "@prisma/client": "^6.2.1",
+    "arabic-persian-reshaper": "^1.0.1",
+    "bidi-js": "^1.0.3",
     "bullmq": "^5.74.1",
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",
@@ -20,7 +23,11 @@
     "helmet": "^8.1.0",
     "ioredis": "^5.10.1",
     "nodemon": "^3.1.14",
+    "pdf-table": "^1.0.2",
+    "pdfkit": "^0.18.0",
+    "pdfkit-table": "^0.1.99",
     "pg": "^8.20.0",
+    "puppeteer-core": "^24.42.0",
     "xlsx": "^0.18.5",
     "zod": "^4.3.6"
   },

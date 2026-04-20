@@ -7,6 +7,7 @@ const {
   updateStudent,
   deleteStudent,
   getStudentsByTeacher,
+  exportPDF,
 } = require("../controllers/attendanceController.js");
 
 const router = express.Router();
@@ -20,7 +21,6 @@ router.get("/weekly-report", getWeeklyReport);
 // إضافة طالب
 router.post("/add-student", addStudent);
 
-// جلب طلاب أستاذ معين (مهم لصفحة الإدارة)
 router.get("/students/teacher/:teacherId", getStudentsByTeacher);
 
 // تعديل طالب
@@ -29,4 +29,6 @@ router.put("/students/:studentId", updateStudent);
 // حذف طالب
 router.delete("/students/:studentId", deleteStudent);
 
+// تعديل السطر ليتوافق مع طلبك
+router.get("/export-pdf/:teacherId", exportPDF);
 module.exports = router;

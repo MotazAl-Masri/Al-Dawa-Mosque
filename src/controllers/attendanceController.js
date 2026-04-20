@@ -2,6 +2,9 @@ const prisma = require("../lib/prisma.js");
 const path = require("path");
 const fs = require("fs");
 const xlsx = require("xlsx");
+const PDFDocument = require("pdfkit-table");
+const reshaper = require("arabic-persian-reshaper");
+const bidi = require("bidi-js")();
 
 const excelPath = path.resolve("data.xlsx");
 
@@ -312,6 +315,109 @@ const getStudentsByTeacher = async (req, res) => {
   }
 };
 
+const puppeteer = require("puppeteer-core");
+
+const exportPDF = async (req, res) => {
+  const { teacherId } = req.params;
+
+  try {
+    // 1. جلب بيانات الأستاذ والطلاب
+    const teacher = await prisma.teacher.findUnique({
+      where: { id: parseInt(teacherId) },
+      include: { students: true },
+    });
+
+    if (!teacher) return res.status(404).send("الأستاذ غير موجود");
+
+    // 2. بناء محتوى HTML (يدعم العربية تلقائياً)
+    const htmlContent = `
+        <!DOCTYPE html>
+        <html dir="rtl" lang="ar">
+        <head>
+            <meta charset="UTF-8">
+            <style>
+                body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 40px; color: #333; }
+                .header { text-align: center; border-bottom: 2px solid #2c3e50; padding-bottom: 20px; margin-bottom: 30px; }
+                h1 { margin: 0; color: #2c3e50; font-size: 28px; }
+                h2 { margin: 10px 0; color: #7f8c8d; font-size: 20px; }
+                table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+                th { background-color: #2c3e50; color: white; padding: 12px; text-align: right; }
+                td { border: 1px solid #dcdde1; padding: 10px; text-align: right; }
+                tr:nth-child(even) { background-color: #f8f9fa; }
+                .footer { margin-top: 30px; text-align: left; font-size: 12px; color: #95a5a6; }
+            </style>
+        </head>
+        <body>
+            <div class="header">
+                <h1>جامع الدعوة</h1>
+                <h2>تقرير حلقة الأستاذ: ${teacher.name}</h2>
+                <p>تاريخ التصدير: ${new Date().toLocaleDateString("ar-EG")}</p>
+            </div>
+            <table>
+                <thead>
+                    <tr>
+                        <th style="width: 30%">اسم الطالب</th>
+                        <th style="width: 25%">اسم الأب</th>
+                        <th style="width: 45%">المحفوظات</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${teacher.students
+                      .map(
+                        (s) => `
+                        <tr>
+                            <td>${s.name}</td>
+                            <td>${s.fatherName || "-"}</td>
+                            <td>${s.memorized || "-"}</td>
+                        </tr>
+                    `,
+                      )
+                      .join("")}
+                </tbody>
+            </table>
+            <div class="footer">طُبع بواسطة نظام أرشفة المسجد</div>
+        </body>
+        </html>
+        `;
+
+    // 3. تشغيل المتصفح المحلي
+    // ملاحظة: تأكد أن هذا المسار هو مسار كروم على جهازك
+    const chromePath =
+      "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
+
+    const browser = await puppeteer.launch({
+      executablePath: chromePath,
+      headless: true, // يعمل في الخلفية
+      args: ["--no-sandbox", "--disable-setuid-sandbox"],
+    });
+
+    const page = await browser.newPage();
+
+    // ضبط المحتوى
+    await page.setContent(htmlContent, { waitUntil: "networkidle0" });
+
+    // توليد الـ PDF
+    const pdfBuffer = await page.pdf({
+      format: "A4",
+      printBackground: true, // لتفعيل ألوان الخلفية في الجدول
+      margin: { top: "20mm", right: "10mm", bottom: "20mm", left: "10mm" },
+    });
+
+    await browser.close();
+
+    // 4. إرسال الملف
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename=Report-${teacherId}.pdf`,
+    );
+    res.send(pdfBuffer);
+  } catch (error) {
+    console.error("Puppeteer Error:", error);
+    res.status(500).send("حدث خطأ أثناء محاولة توليد التقرير عبر المتصفح.");
+  }
+};
+
 module.exports = {
   getUnmarkedStudents,
   submitAttendance,
@@ -320,4 +426,5 @@ module.exports = {
   updateStudent,
   deleteStudent,
   getStudentsByTeacher,
+  exportPDF,
 };

@@ -20,6 +20,17 @@
       </button>
       <span class="logo">🕌 جامع الدعوة</span>
     </div>
+    <button onclick="downloadReport()">📥 تحميل تقرير الحلقة (PDF)</button>
+
+    <script>
+      function downloadReport() {
+        const teacherId = document.getElementById("teacherSelect").value;
+        if (!teacherId) return alert("اختر أستاذاً أولاً");
+
+        // توجيه المتصفح لرابط التصدير
+        window.location.href = `/api/attendance/export-pdf/${teacherId}`;
+      }
+    </script>
 
     <div class="container">
       <h1>تحضير الطلاب اليومي</h1>
