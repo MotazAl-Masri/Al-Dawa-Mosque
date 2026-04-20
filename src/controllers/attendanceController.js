@@ -2,14 +2,12 @@ const prisma = require("../lib/prisma.js");
 const path = require("path");
 const fs = require("fs");
 const xlsx = require("xlsx");
-/*************************
- * @function getUnmarkedStudents
- * @access public
- * @description جلب الطلاب الذين لم يتم تسجيل حضورهم لدرس اليوم لأستاذ معين
- * @route GET /api/attendance/unmarked/teacher/:teacherId
- * @params teacherId (في الرابط)
- * @return JSON يحتوي على lessonId وقائمة الطلاب
- *************************/
+
+const excelPath = path.resolve("data.xlsx");
+
+/**
+ * جلب الطلاب الذين لم يتم تسجيل حضورهم لدرس اليوم
+ */
 const getUnmarkedStudents = async (req, res) => {
   const { teacherId } = req.params;
 
@@ -40,9 +38,7 @@ const getUnmarkedStudents = async (req, res) => {
       where: {
         teacherId: parseInt(teacherId),
         attendance: {
-          none: {
-            lessonId: lesson.id,
-          },
+          none: { lessonId: lesson.id },
         },
       },
     });
@@ -57,20 +53,13 @@ const getUnmarkedStudents = async (req, res) => {
   }
 };
 
-/****************
- * @function submitAttendance
- * @access public
- * @description تسجيل حضور الطلاب لدرس معين
- * @route POST /api/attendance/submit
- * @body { lessonId: number, studentIds: number[] }
- * @return JSON يحتوي على رسالة نجاح أو خطأ
- ****************
+/**
+ * تسجيل حضور الطلاب
  */
 const submitAttendance = async (req, res) => {
-  const { lessonId, studentIds } = req.body; // مصفوفة الـ IDs القادمة من الواجهة
+  const { lessonId, studentIds } = req.body;
 
   try {
-    // تسجيل كل الطلاب المختارين كـ "حضور" (status: true)
     const attendanceData = studentIds.map((id) => ({
       studentId: parseInt(id),
       lessonId: parseInt(lessonId),
@@ -146,20 +135,14 @@ const getWeeklyReport = async (req, res) => {
     res.status(500).json({ error: "فشل في توليد تقرير الأسبوع" });
   }
 };
-/******************
- * @access public
- * @description إضافة طالب جديد وربطه بأستاذ معين، ثم تحديث ملف الإكسل data.xlsx فوراً
- * @route POST /api/attendance/add-student
- * @body { name: string, teacherId: number }
- *@author Motaz
- @method addStudent
+
+/**
+ * إضافة طالب جديد (قاعدة بيانات + إكسل)
  */
 const addStudent = async (req, res) => {
-  const { name, teacherId } = req.body;
-  const excelPath = path.resolve("data.xlsx");
+  const { name, fatherName, memorized, teacherId } = req.body;
 
   try {
-    // 1. التأكد من أن الطالب غير موجود مسبقاً في قاعدة البيانات
     const existingStudent = await prisma.student.findFirst({
       where: {
         name: name.trim(),
@@ -170,71 +153,162 @@ const addStudent = async (req, res) => {
     if (existingStudent) {
       return res
         .status(400)
-        .json({ error: "هذا الطالب موجود بالفعل في حلقة هذا الأستاذ" });
+        .json({ error: "هذا الطالب موجود بالفعل في هذه الحلقة" });
     }
 
-    // 2. إضافة الطالب في قاعدة البيانات (Prisma)
     const newStudent = await prisma.student.create({
       data: {
         name: name.trim(),
+        fatherName: fatherName?.trim() || "",
+        memorized: memorized?.trim() || "",
         teacherId: parseInt(teacherId),
       },
       include: { teacher: true },
     });
 
-    // 3. تحديث ملف الإكسل data.xlsx مع البحث المرن عن اسم الورقة
+    // تحديث ملف الإكسل
     try {
       const workbook = xlsx.readFile(excelPath);
-      const teacherName = newStudent.teacher.name.trim(); // اسم الأستاذ من القاعدة
-
-      // البحث عن اسم الورقة في الإكسل بتجاهل المسافات (Trim)
+      const teacherName = newStudent.teacher.name.trim();
       const sheetNames = workbook.SheetNames;
-      const actualSheetName = sheetNames.find(
-        (sName) => sName.trim() === teacherName,
-      );
+      const actualSheetName = sheetNames.find((s) => s.trim() === teacherName);
 
-      if (!actualSheetName) {
-        console.error(
-          `❌ لم أجد ورقة تطابق [${teacherName}]. الأوراق المتاحة هي: ${sheetNames.join(", ")}`,
-        );
-        // ملاحظة: الطالب أضيف للقاعدة لكنه لم يضف للإكسل بسبب عدم تطابق الأسماء
-      } else {
+      if (actualSheetName) {
         const sheet = workbook.Sheets[actualSheetName];
-
-        // تحويل الورقة لمصفوفة بيانات لتعديلها
         let data = xlsx.utils.sheet_to_json(sheet, { header: 1 });
 
-        // إضافة الطالب الجديد في سطر جديد
-        const newRowNumber = data.length;
-        data.push([newRowNumber, name.trim()]);
+        // إضافة سطر جديد: الرقم، الاسم، اسم الأب، المحفوظات
+        data.push([
+          data.length,
+          newStudent.name,
+          newStudent.fatherName,
+          newStudent.memorized,
+        ]);
 
-        // تحويل البيانات المحدثة لورقة إكسل وحفظها
-        const newSheet = xlsx.utils.aoa_to_sheet(data);
-        workbook.Sheets[actualSheetName] = newSheet;
-
+        workbook.Sheets[actualSheetName] = xlsx.utils.aoa_to_sheet(data);
         xlsx.writeFile(workbook, excelPath);
-        console.log(
-          `✅ تمت الإضافة لملف الإكسل بنجاح في ورقة: ${actualSheetName}`,
-        );
       }
-    } catch (excelError) {
-      if (excelError.code === "EBUSY") {
-        console.error(
-          "❌ خطأ: الملف مفتوح في برنامج آخر! أغلق الإكسل وحاول مجدداً.",
-        );
-      } else {
-        console.error("❌ خطأ غير متوقع أثناء الكتابة في الإكسل:", excelError);
-      }
+    } catch (e) {
+      console.error("خطأ تحديث إكسل:", e.message);
     }
 
-    // 4. إرسال رد النجاح للمتصفح
-    res.json({
-      message: "تمت إضافة الطالب في قاعدة البيانات وتحديث ملف الإكسل بنجاح",
-      student: newStudent,
-    });
+    res.json({ message: "تمت إضافة الطالب بنجاح", student: newStudent });
   } catch (error) {
-    console.error("❌ خطأ عام في إضافة الطالب:", error);
     res.status(500).json({ error: "فشل في إضافة الطالب" });
+  }
+};
+
+/**
+ * تحديث بيانات طالب (قاعدة بيانات + إكسل)
+ */
+const updateStudent = async (req, res) => {
+  const { studentId } = req.params;
+  const { name, fatherName, memorized } = req.body;
+
+  try {
+    // جلب البيانات القديمة لتحديد مكانه في الإكسل
+    const oldStudent = await prisma.student.findUnique({
+      where: { id: parseInt(studentId) },
+      include: { teacher: true },
+    });
+
+    if (!oldStudent) return res.status(404).json({ error: "الطالب غير موجود" });
+
+    // تحديث القاعدة
+    const updatedStudent = await prisma.student.update({
+      where: { id: parseInt(studentId) },
+      data: {
+        name: name.trim(),
+        fatherName: fatherName?.trim() || "",
+        memorized: memorized?.trim() || "",
+      },
+    });
+
+    // تحديث الإكسل
+    try {
+      const workbook = xlsx.readFile(excelPath);
+      const sheet = workbook.Sheets[oldStudent.teacher.name];
+      if (sheet) {
+        let data = xlsx.utils.sheet_to_json(sheet, { header: 1 });
+        // البحث عن السطر وتحديثه (بناءً على الاسم القديم)
+        data = data.map((row) => {
+          if (row[1] && row[1].toString().trim() === oldStudent.name) {
+            return [
+              row[0],
+              updatedStudent.name,
+              updatedStudent.fatherName,
+              updatedStudent.memorized,
+            ];
+          }
+          return row;
+        });
+        workbook.Sheets[oldStudent.teacher.name] =
+          xlsx.utils.aoa_to_sheet(data);
+        xlsx.writeFile(workbook, excelPath);
+      }
+    } catch (e) {
+      console.error("خطأ تعديل إكسل:", e.message);
+    }
+
+    res.json({ message: "تم تحديث بيانات الطالب بنجاح" });
+  } catch (error) {
+    res.status(500).json({ error: "فشل في تحديث الطالب" });
+  }
+};
+
+/**
+ * حذف طالب (قاعدة بيانات + إكسل)
+ */
+const deleteStudent = async (req, res) => {
+  const { studentId } = req.params;
+
+  try {
+    const student = await prisma.student.findUnique({
+      where: { id: parseInt(studentId) },
+      include: { teacher: true },
+    });
+
+    if (!student) return res.status(404).json({ error: "الطالب غير موجود" });
+
+    // حذف من القاعدة
+    await prisma.student.delete({ where: { id: parseInt(studentId) } });
+
+    // حذف من الإكسل
+    try {
+      const workbook = xlsx.readFile(excelPath);
+      const sheet = workbook.Sheets[student.teacher.name];
+      if (sheet) {
+        let data = xlsx.utils.sheet_to_json(sheet, { header: 1 });
+        // إزالة السطر الذي يحتوي على الاسم
+        data = data.filter(
+          (row) => row[1] && row[1].toString().trim() !== student.name,
+        );
+
+        workbook.Sheets[student.teacher.name] = xlsx.utils.aoa_to_sheet(data);
+        xlsx.writeFile(workbook, excelPath);
+      }
+    } catch (e) {
+      console.error("خطأ حذف من إكسل:", e.message);
+    }
+
+    res.json({ message: "تم حذف الطالب نهائياً" });
+  } catch (error) {
+    res.status(500).json({ error: "فشل في حذف الطالب" });
+  }
+};
+
+/**
+ * جلب جميع الطلاب لأستاذ معين (لأغراض الإدارة)
+ */
+const getStudentsByTeacher = async (req, res) => {
+  try {
+    const { teacherId } = req.params;
+    const students = await prisma.student.findMany({
+      where: { teacherId: parseInt(teacherId) },
+    });
+    res.json(students);
+  } catch (error) {
+    res.status(500).json({ error: "فشل جلب قائمة الطلاب" });
   }
 };
 
@@ -243,4 +317,7 @@ module.exports = {
   submitAttendance,
   getWeeklyReport,
   addStudent,
+  updateStudent,
+  deleteStudent,
+  getStudentsByTeacher,
 };

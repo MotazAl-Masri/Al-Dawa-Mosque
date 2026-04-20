@@ -26,36 +26,20 @@ async function main() {
     const studentsData = xlsx.utils.sheet_to_json(sheet);
 
     const studentsToCreate = [];
-
     for (const row of studentsData) {
-      const studentNameRaw =
-        row["الاسم"] || row["اسم الطالب"] || row["__EMPTY"] || row["الاسم "];
-      const studentName = studentNameRaw?.toString().trim();
+      const studentName = row["__EMPTY"]?.toString().trim();
+      const fatherName = row["__EMPTY_1"]?.toString().trim();
+      const memorized = row["__EMPTY_2"]?.toString().trim();
 
-      // القائمة السوداء للكلمات التي لا نريد استيرادها كطلاب
-      const blackList = [
-        "الاسم",
-        "اسم الطالب",
-        "الرقم",
-        "اسم الاب",
-        "اسم الأب",
-        "المحفوظات",
-      ];
+      const blackList = ["الاسم", "الرقم", "اسم الاب", "اسم الأب", "المحفوظات"];
 
       if (studentName && !blackList.includes(studentName)) {
-        const existingStudent = await prisma.student.findFirst({
-          where: {
-            name: studentName,
-            teacherId: teacher.id,
-          },
+        studentsToCreate.push({
+          name: studentName,
+          fatherName: fatherName || "",
+          memorized: memorized || "",
+          teacherId: teacher.id,
         });
-
-        if (!existingStudent) {
-          studentsToCreate.push({
-            name: studentName,
-            teacherId: teacher.id,
-          });
-        }
       }
     }
 

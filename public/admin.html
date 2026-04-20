@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>إدارة الطلاب - جامع الدعوة</title>
+    <link rel="stylesheet" href="style.css" />
+    <style>
+      .admin-card {
+        background: white;
+        padding: 20px;
+        border-radius: 10px;
+        margin-bottom: 20px;
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+      }
+      .form-group {
+        margin-bottom: 15px;
+      }
+      input,
+      select {
+        width: 100%;
+        padding: 10px;
+        margin-top: 5px;
+        border: 1px solid #ddd;
+        border-radius: 5px;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 20px;
+        background: white;
+      }
+      th,
+      td {
+        padding: 12px;
+        border: 1px solid #eee;
+        text-align: right;
+      }
+      th {
+        background-color: var(--primary-color);
+        color: white;
+      }
+      .actions {
+        display: flex;
+        gap: 5px;
+      }
+      .btn-edit {
+        background: #f1c40f;
+        color: black;
+        padding: 5px 10px;
+        border-radius: 4px;
+        border: none;
+        cursor: pointer;
+      }
+      .btn-delete {
+        background: #e74c3c;
+        color: white;
+        padding: 5px 10px;
+        border-radius: 4px;
+        border: none;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <header>
+        <h1>⚙️ لوحة إدارة الطلاب</h1>
+        <a
+          href="index.html"
+          class="report-btn"
+          style="background: #95a5a6; display: inline-block; margin-top: 10px"
+          >🏠 العودة للتحضير</a
+        >
+      </header>
+
+      <div class="admin-card">
+        <h3>➕ إضافة طالب جديد</h3>
+        <div class="form-group">
+          <select id="teacherSelectAdd"></select>
+        </div>
+        <div class="form-group">
+          <input type="text" id="addName" placeholder="اسم الطالب الثلاثي" />
+        </div>
+        <div class="form-group">
+          <input type="text" id="addFather" placeholder="اسم الأب" />
+        </div>
+        <div class="form-group">
+          <input type="text" id="addMemorized" placeholder="المحفوظات" />
+        </div>
+        <button onclick="handleAddStudent()" class="submit-btn">
+          إضافة للموقع والإكسل
+        </button>
+      </div>
+
+      <div class="admin-card">
+        <h3>🔍 إدارة الطلاب الحاليين</h3>
+        <select
+          id="teacherSelectView"
+          onchange="loadStudentsForAdmin()"
+        ></select>
+
+        <div id="adminTableContainer" style="overflow-x: auto">
+          <table id="studentsTable">
+            <thead>
+              <tr>
+                <th>الاسم</th>
+                <th>الأب</th>
+                <th>المحفوظات</th>
+                <th>إجراءات</th>
+              </tr>
+            </thead>
+            <tbody id="adminStudentsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <script src="admin.js"></script>
+  </body>
+</html>

@@ -17,6 +17,8 @@ model Teacher {
 model Student {
   id         Int          @id @default(autoincrement())
   name       String
+  fatherName String?
+  memorized  String?
   teacherId  Int
   teacher    Teacher      @relation(fields: [teacherId], references: [id])
   attendance Attendance[]
