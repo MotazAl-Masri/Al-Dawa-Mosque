@@ -3,11 +3,10 @@ const {
   getUnmarkedStudents,
   submitAttendance,
   getWeeklyReport,
-  addStudent,
-  updateStudent,
-  deleteStudent,
-  getStudentsByTeacher,
+  exportGeneralAttendancePDF,
   exportPDF,
+  exportDetailedAttendancePDF,
+  exportFullMosqueAttendancePDF,
 } = require("../controllers/attendanceController.js");
 
 const router = express.Router();
@@ -18,17 +17,12 @@ router.post("/submit", submitAttendance);
 
 router.get("/weekly-report", getWeeklyReport);
 
-// إضافة طالب
-router.post("/add-student", addStudent);
-
-router.get("/students/teacher/:teacherId", getStudentsByTeacher);
-
-// تعديل طالب
-router.put("/students/:studentId", updateStudent);
-
-// حذف طالب
-router.delete("/students/:studentId", deleteStudent);
-
 // تعديل السطر ليتوافق مع طلبك
 router.get("/export-pdf/:teacherId", exportPDF);
+
+router.get("/export-general-pdf", exportGeneralAttendancePDF);
+
+router.get("/detailed-attendance/:teacherId", exportDetailedAttendancePDF);
+
+router.get("/full-mosque-attendance", exportFullMosqueAttendancePDF);
 module.exports = router;

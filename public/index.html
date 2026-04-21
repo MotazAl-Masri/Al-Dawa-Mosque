@@ -5,32 +5,64 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>نظام تحضير حلقات المسجد</title>
     <link rel="stylesheet" href="style.css" />
+    <style>
+      /* تنسيقات إضافية للأزرار الجديدة */
+      .admin-section,
+      .reports-section {
+        display: flex;
+        justify-content: center;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin: 20px 0;
+      }
+      .btn-report {
+        padding: 10px 20px;
+        border: none;
+        border-radius: 8px;
+        cursor: pointer;
+        font-size: 15px;
+        font-weight: bold;
+        transition: 0.3s;
+        color: white;
+      }
+      .btn-general {
+        background-color: #2c3e50;
+      } /* أزرق غامق */
+      .btn-detailed {
+        background-color: #8e44ad;
+      } /* بنفسجي */
+      .btn-teacher {
+        background-color: #27ae60;
+      } /* أخضر */
+      .btn-history {
+        background-color: #2980b9;
+      } /* أزرق */
+
+      .btn-report:hover {
+        opacity: 0.8;
+        box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+      }
+    </style>
   </head>
   <body>
     <div class="nav-bar">
-      <button
-        onclick="window.location.href = 'admin.html'"
-        class="report-btn"
-        style="background: #2c3e50"
-      >
-        ⚙️ إدارة الطلاب
-      </button>
-      <button class="report-btn" onclick="window.location.href = 'report.html'">
-        📊 عرض تقرير الأسبوع
-      </button>
+      <div class="admin-section">
+        <button
+          onclick="window.location.href = 'admin.html'"
+          class="report-btn"
+          style="background: #2c3e50"
+        >
+          ⚙️ إدارة المعلمين
+        </button>
+        <button
+          class="report-btn"
+          onclick="window.location.href = 'report.html'"
+        >
+          📊 إحصائيات سريعة
+        </button>
+      </div>
       <span class="logo">🕌 جامع الدعوة</span>
     </div>
-    <button onclick="downloadReport()">📥 تحميل تقرير الحلقة (PDF)</button>
-
-    <script>
-      function downloadReport() {
-        const teacherId = document.getElementById("teacherSelect").value;
-        if (!teacherId) return alert("اختر أستاذاً أولاً");
-
-        // توجيه المتصفح لرابط التصدير
-        window.location.href = `/api/attendance/export-pdf/${teacherId}`;
-      }
-    </script>
 
     <div class="container">
       <h1>تحضير الطلاب اليومي</h1>
@@ -41,12 +73,40 @@
           <option value="" disabled selected>اختر اسمك...</option>
         </select>
       </div>
-      <div id="loading" style="display: none">جاري جلب قائمة الطلاب...</div>
-      <div id="studentsContainer"></div>
-      <button id="submitBtn" style="display: none" onclick="submitAttendance()">
-        حفظ التحضير
-      </button>
 
+      <div class="reports-section">
+        <button
+          onclick="downloadGeneralReport()"
+          class="btn-report btn-general"
+        >
+          📊 التقرير العام (نسب مئوية)
+        </button>
+        <button
+          onclick="downloadFullMosqueDetailed()"
+          class="btn-report btn-detailed"
+        >
+          📋 كشف المسجد الشامل (أسماء)
+        </button>
+      </div>
+
+      <div id="teacherActions" style="display: none" class="reports-section">
+        <button
+          onclick="downloadTeacherStudents()"
+          class="btn-report btn-teacher"
+        >
+          📄 تصدير أسماء طلابي
+        </button>
+        <button
+          onclick="downloadTeacherHistory()"
+          class="btn-report btn-history"
+        >
+          📅 سجل حضوري اليومي
+        </button>
+      </div>
+
+      <hr />
+
+      <div id="loading" style="display: none">جاري جلب قائمة الطلاب...</div>
       <div id="studentsContainer" class="students-grid"></div>
 
       <button
@@ -55,25 +115,73 @@
         style="display: none"
         onclick="submitAttendance()"
       >
-        حفظ وإرسال التحضير
+        حفظ وإرسال التحضير اليومي
       </button>
+
+      <div
+        class="add-student-section"
+        style="margin-top: 40px; border-top: 2px dashed #ccc; padding-top: 20px"
+      >
+        <h3>إضافة طالب جديد لهذه الحلقة</h3>
+        <input
+          type="text"
+          id="newStudentName"
+          placeholder="اسم الطالب الثلاثي"
+        />
+        <button
+          class="report-btn"
+          onclick="addNewStudent()"
+          style="background-color: #e67e22; color: white"
+        >
+          إضافة للملف والقاعدة
+        </button>
+      </div>
     </div>
 
-    <div
-      class="add-student-section"
-      style="margin-top: 40px; border-top: 2px dashed #ccc; padding-top: 20px"
-    >
-      <h3>إضافة طالب جديد للحلقة</h3>
-      <input type="text" id="newStudentName" placeholder="اسم الطالب الثلاثي" />
-      <button
-        class="report-btn"
-        onclick="addNewStudent()"
-        style="background-color: var(--accent-color); color: white"
-      >
-        إضافة للملف والقاعدة
-      </button>
-    </div>
+    <script>
+      const API_URL = "http://localhost:3000/api/attendance";
+
+      // 1. التقرير العام (نسب مئوية) لكل المسجد
+      function downloadGeneralReport() {
+        window.open(`${API_URL}/export-general-pdf`, "_blank");
+      }
+
+      // 2. كشف المسجد الشامل (أسماء الحضور لكل الحلقات)
+      function downloadFullMosqueDetailed() {
+        window.open(`${API_URL}/full-mosque-attendance`, "_blank");
+      }
+
+      // 3. تصدير أسماء طلاب حلقة معينة
+      function downloadTeacherStudents() {
+        const teacherId = document.getElementById("teacherSelect").value;
+        if (!teacherId) return alert("اختر أستاذاً أولاً");
+        window.location.href = `${API_URL}/export-pdf/${teacherId}`;
+      }
+
+      // 4. سجل الحضور اليومي التفصيلي لحلقة معينة
+      function downloadTeacherHistory() {
+        const teacherId = document.getElementById("teacherSelect").value;
+        if (!teacherId) return alert("اختر أستاذاً أولاً");
+        window.location.href = `${API_URL}/detailed-attendance/${teacherId}`;
+      }
+
+      // تحديث الواجهة عند اختيار أستاذ
+      function onTeacherChange() {
+        const teacherId = document.getElementById("teacherSelect").value;
+        const actionsDiv = document.getElementById("teacherActions");
+        if (teacherId) {
+          actionsDiv.style.display = "flex";
+          loadStudents(); // دالتك الأصلية الموجودة في script.js
+        }
+      }
+    </script>
 
     <script src="script.js"></script>
+
+    <script>
+      document
+        .getElementById("teacherSelect")
+        .addEventListener("change", onTeacherChange);
+    </script>
   </body>
 </html>
